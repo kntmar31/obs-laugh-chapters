@@ -18,11 +18,11 @@ int main()
 	};
 	auto ch = build_chapters(ev, 1800.0);
 	CHECK_EQ(chapters_to_text(ch, 1800.0), std::string(
-		"00:00 配信開始\n12:24 笑い 1（全員）\n24:53 笑い 2（Discord）\n25:04 笑い 3（マイク）\n"));
+		"00:00 配信開始\n12:24 笑い 1（全員）\n24:53 笑い 2\n25:04 笑い 3\n"));
 
 	// 1 時間を超えたら全行 H:MM:SS
 	ch = build_chapters({{3700.0, "マイク"}, {100.0, "マイク"}}, 4000.0);
-	CHECK_EQ(chapters_to_text(ch, 4000.0), std::string("0:00:00 配信開始\n0:01:30 笑い 1（マイク）\n1:01:30 笑い 2（マイク）\n"));
+	CHECK_EQ(chapters_to_text(ch, 4000.0), std::string("0:00:00 配信開始\n0:01:30 笑い 1\n1:01:30 笑い 2\n"));
 
 	// 終わり 10 秒以内のチャプターは落とす。配信中(duration<0)は落とさない
 	ch = build_chapters({{100.0, "a"}, {205.0, "a"}}, 200.0);
@@ -32,22 +32,18 @@ int main()
 
 	// ちょうど 20 秒の笑い → 10 秒で採用（境界）
 	ch = build_chapters({{20.0, "a"}}, 100.0);
-	CHECK_EQ(chapters_to_text(ch, 100.0), std::string("00:00 配信開始\n00:10 笑い 1（a）\n"));
+	CHECK_EQ(chapters_to_text(ch, 100.0), std::string("00:00 配信開始\n00:10 笑い 1\n"));
 
 	// 仮名: 長さ 3 秒以上、または強さ 0.75 以上なら「大笑い」になる
 	ch = build_chapters({{100.0, "マイク", 3.5, 0.5}, {300.0, "マイク", 1.0, 0.9}}, 1000.0);
 	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string(
-		"00:00 配信開始\n01:30 大笑い 1（マイク）\n04:50 大笑い 2（マイク）\n"));
+		"00:00 配信開始\n01:30 大笑い 1\n04:50 大笑い 2\n"));
 
 	// まとめた笑いは、長さ・強さの大きいほうを引き継ぐ（片方だけ大きくても「大笑い」）
 	ch = build_chapters({{100.0, "マイク", 1.0, 0.3}, {104.0, "マイク", 3.5, 0.4}}, 1000.0);
-	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string("00:00 配信開始\n01:30 大笑い 1（マイク）\n"));
+	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string("00:00 配信開始\n01:30 大笑い 1\n"));
 	ch = build_chapters({{100.0, "マイク", 1.0, 0.3}, {104.0, "Discord", 1.0, 0.9}}, 1000.0);
 	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string("00:00 配信開始\n01:30 大笑い 1（全員）\n"));
-
-	// ソース名が空なら「（）」を付けない
-	ch = build_chapters({{100.0, "", 1.0, 0.3}}, 1000.0);
-	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string("00:00 配信開始\n01:30 笑い 1\n"));
 
 	// 笑いなし
 	CHECK_EQ(chapters_to_text(build_chapters({}, 50.0), 50.0), std::string("00:00 配信開始\n"));

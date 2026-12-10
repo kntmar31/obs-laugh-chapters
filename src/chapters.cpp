@@ -64,11 +64,9 @@ std::string chapters_to_text(const std::vector<Chapter> &chapters, double durati
 			const bool big = c.peak >= 0.75 || c.duration_sec >= 3.0;
 			out += big ? " 大笑い " : " 笑い ";
 			out += std::to_string(n);
-			if (c.sources.size() >= 2) {
+			// ソース名は概要欄に出さない（複数のソースが笑ったときだけ「全員」と付ける）
+			if (c.sources.size() >= 2)
 				out += "（全員）";
-			} else if (c.sources.size() == 1 && !c.sources.begin()->empty()) {
-				out += "（" + *c.sources.begin() + "）";
-			}
 		}
 		out += "\n";
 		++n;
