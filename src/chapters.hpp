@@ -10,11 +10,13 @@ namespace laugh {
 struct LaughEvent {
 	double onset_sec;   // 配信開始からの経過秒（笑い始め）
 	std::string source; // 例: "マイク", "Discord"
+	double peak = 0.0;  // 笑いの強さ＝YAMNet スコアの最大値（「大笑い」の判定に使う。未設定なら 0）
 };
 
 struct Chapter {
 	double start_sec;
 	std::set<std::string> sources;
+	double peak = 0.0; // まとめた笑いのうち最大の強さ
 };
 
 struct ChapterRules {
@@ -31,6 +33,8 @@ std::vector<Chapter> build_chapters(std::vector<LaughEvent> events, double durat
 std::string format_timestamp(double sec, bool use_hours);
 
 // 概要欄に貼る文字列（末尾改行つき）。duration_sec が 1 時間以上なら全行 H:MM:SS
+// チャプター名は仮名。笑いのチャプターが 4 件以上あるとき、強さ（peak）が上位 25%（同じ強さは含める）のものを
+// 「大笑い」、それ以外を「笑い」とする（配信ごとの相対評価）。4 件未満や強さが未設定（0）のときは「笑い」のみ。
 std::string chapters_to_text(const std::vector<Chapter> &chapters, double duration_sec);
 
 } // namespace laugh

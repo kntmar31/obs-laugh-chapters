@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 
 namespace laugh {
 
@@ -19,11 +20,13 @@ std::vector<Chapter> build_chapters(std::vector<LaughEvent> events, double durat
 		Chapter &last = chapters.back();
 		if (t - last.start_sec < rules.min_length) {
 			// 直前のチャプターと近すぎる → 同じ場面としてまとめる（配信開始チャプターには混ぜない）
-			if (chapters.size() > 1)
+			if (chapters.size() > 1) {
 				last.sources.insert(ev.source);
+				last.peak = std::max(last.peak, ev.peak);
+			}
 			continue;
 		}
-		chapters.push_back({t, {ev.source}});
+		chapters.push_back({t, {ev.source}, ev.peak});
 	}
 
 	// 最後のチャプターが動画の終わりまで 10 秒ない場合は落とす
@@ -45,10 +48,28 @@ std::string format_timestamp(double sec, bool use_hours)
 	return buf;
 }
 
+// 「大笑い」とみなす強さの下限。なければ（大笑いなしなら）無限大を返す
+static double big_laugh_threshold(const std::vector<Chapter> &chapters)
+{
+	constexpr size_t kMinLaughs = 4;     // 笑いのチャプターがこれ未満なら大笑いなし
+	constexpr double kTopRatio = 0.25;   // 強さの上位これだけを大笑いにする
+	std::vector<double> peaks;
+	for (size_t i = 1; i < chapters.size(); ++i) // 先頭は「配信開始」
+		peaks.push_back(chapters[i].peak);
+	if (peaks.size() < kMinLaughs)
+		return INFINITY;
+	std::sort(peaks.begin(), peaks.end(), std::greater<double>());
+	const size_t k = static_cast<size_t>(std::ceil(peaks.size() * kTopRatio));
+	const double th = peaks[k - 1];
+	return th > 0.0 ? th : INFINITY; // 強さが未設定（0）なら判定しない
+}
+
 std::string chapters_to_text(const std::vector<Chapter> &chapters, double duration_sec)
 {
 	double last_start = chapters.empty() ? 0.0 : chapters.back().start_sec;
 	const bool use_hours = std::max(duration_sec, last_start) >= 3600.0;
+
+	const double big_th = big_laugh_threshold(chapters);
 
 	std::string out;
 	int n = 0;
@@ -57,7 +78,9 @@ std::string chapters_to_text(const std::vector<Chapter> &chapters, double durati
 		if (c.start_sec == 0.0 && n == 0) {
 			out += " 配信開始";
 		} else {
-			out += " 笑い " + std::to_string(n);
+			out += c.peak >= big_th ? " 大笑い " : " 笑い ";
+			out += std::to_string(n);
+			// ソース名は概要欄に出さない（複数のソースが笑ったときだけ「全員」と付ける）
 			if (c.sources.size() >= 2)
 				out += "（全員）";
 		}
