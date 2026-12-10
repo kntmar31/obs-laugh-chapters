@@ -34,16 +34,37 @@ int main()
 	ch = build_chapters({{20.0, "a"}}, 100.0);
 	CHECK_EQ(chapters_to_text(ch, 100.0), std::string("00:00 配信開始\n00:10 笑い 1\n"));
 
-	// 仮名: 長さ 3 秒以上、または強さ 0.75 以上なら「大笑い」になる
-	ch = build_chapters({{100.0, "マイク", 3.5, 0.5}, {300.0, "マイク", 1.0, 0.9}}, 1000.0);
-	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string(
-		"00:00 配信開始\n01:30 大笑い 1\n04:50 大笑い 2\n"));
+	// 仮名: 笑いが 4 件以上なら、強さが上位 25% のチャプターだけ「大笑い」（8 件 → 上位 2 件）
+	auto make = [](std::vector<double> peaks) {
+		std::vector<LaughEvent> v;
+		for (size_t i = 0; i < peaks.size(); ++i) v.push_back({100.0 + i * 100.0, "マイク", peaks[i]});
+		return v;
+	};
+	ch = build_chapters(make({0.1, 0.5, 0.2, 0.9, 0.3, 0.4, 0.7, 0.6}), 2000.0);
+	CHECK_EQ(chapters_to_text(ch, 2000.0), std::string(
+		"00:00 配信開始\n01:30 笑い 1\n03:10 笑い 2\n04:50 笑い 3\n06:30 大笑い 4\n"
+		"08:10 笑い 5\n09:50 笑い 6\n11:30 大笑い 7\n13:10 笑い 8\n"));
 
-	// まとめた笑いは、長さ・強さの大きいほうを引き継ぐ（片方だけ大きくても「大笑い」）
-	ch = build_chapters({{100.0, "マイク", 1.0, 0.3}, {104.0, "マイク", 3.5, 0.4}}, 1000.0);
-	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string("00:00 配信開始\n01:30 大笑い 1\n"));
-	ch = build_chapters({{100.0, "マイク", 1.0, 0.3}, {104.0, "Discord", 1.0, 0.9}}, 1000.0);
-	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string("00:00 配信開始\n01:30 大笑い 1（全員）\n"));
+	// 同じ強さは境界でも含める（4 件 → 上位 1 件だが、最大が 2 つ並ぶので 2 件とも大笑い）
+	ch = build_chapters(make({0.8, 0.2, 0.8, 0.3}), 1000.0);
+	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string(
+		"00:00 配信開始\n01:30 大笑い 1\n03:10 笑い 2\n04:50 大笑い 3\n06:30 笑い 4\n"));
+
+	// 笑いが 3 件以下なら大笑いなし
+	ch = build_chapters(make({0.9, 0.2, 0.3}), 1000.0);
+	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string(
+		"00:00 配信開始\n01:30 笑い 1\n03:10 笑い 2\n04:50 笑い 3\n"));
+
+	// 強さが未設定（0）なら大笑いなし
+	ch = build_chapters(make({0, 0, 0, 0}), 1000.0);
+	CHECK_EQ(chapters_to_text(ch, 1000.0).find("大笑い"), std::string::npos);
+
+	// まとめた笑いは、強さの大きいほうを引き継ぐ（104 秒の笑いは 100 秒の笑いに混ざる）
+	auto ev2 = make({0.1, 0.2, 0.3, 0.4});
+	ev2.push_back({104.0, "Discord", 0.95});
+	ch = build_chapters(ev2, 1000.0);
+	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string(
+		"00:00 配信開始\n01:30 大笑い 1（全員）\n03:10 笑い 2\n04:50 笑い 3\n06:30 笑い 4\n"));
 
 	// 笑いなし
 	CHECK_EQ(chapters_to_text(build_chapters({}, 50.0), 50.0), std::string("00:00 配信開始\n"));

@@ -47,7 +47,7 @@ void Session::add_event(const std::string &source, uint64_t onset_ns, double dur
 	std::lock_guard<std::mutex> lk(mtx_);
 	if (!active_ || onset_ns < start_ns_)
 		return;
-	LaughEvent ev{(onset_ns - start_ns_) / 1e9, source, duration_sec, peak};
+	LaughEvent ev{(onset_ns - start_ns_) / 1e9, source, peak};
 	events_.push_back(ev);
 	append_log(ev, duration_sec, peak);
 	// 配信中も毎回書き直しておく（OBS が落ちてもその時点までのチャプター文が残る）
