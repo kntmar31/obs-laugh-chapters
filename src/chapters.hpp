@@ -10,11 +10,15 @@ namespace laugh {
 struct LaughEvent {
 	double onset_sec;   // 配信開始からの経過秒（笑い始め）
 	std::string source; // 例: "マイク", "Discord"
+	double duration_sec = 0.0; // 笑いの長さ（仮名付けの材料。未設定なら 0）
+	double peak = 0.0;         // 笑いの強さ＝YAMNet スコアの最大値（仮名付けの材料。未設定なら 0）
 };
 
 struct Chapter {
 	double start_sec;
 	std::set<std::string> sources;
+	double duration_sec = 0.0; // まとめた笑いのうち最長のもの
+	double peak = 0.0;         // まとめた笑いのうち最大の強さ
 };
 
 struct ChapterRules {

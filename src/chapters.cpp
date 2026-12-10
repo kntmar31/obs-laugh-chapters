@@ -19,11 +19,14 @@ std::vector<Chapter> build_chapters(std::vector<LaughEvent> events, double durat
 		Chapter &last = chapters.back();
 		if (t - last.start_sec < rules.min_length) {
 			// 直前のチャプターと近すぎる → 同じ場面としてまとめる（配信開始チャプターには混ぜない）
-			if (chapters.size() > 1)
+			if (chapters.size() > 1) {
 				last.sources.insert(ev.source);
+				last.duration_sec = std::max(last.duration_sec, ev.duration_sec);
+				last.peak = std::max(last.peak, ev.peak);
+			}
 			continue;
 		}
-		chapters.push_back({t, {ev.source}});
+		chapters.push_back({t, {ev.source}, ev.duration_sec, ev.peak});
 	}
 
 	// 最後のチャプターが動画の終わりまで 10 秒ない場合は落とす
@@ -57,9 +60,15 @@ std::string chapters_to_text(const std::vector<Chapter> &chapters, double durati
 		if (c.start_sec == 0.0 && n == 0) {
 			out += " 配信開始";
 		} else {
-			out += " 笑い " + std::to_string(n);
-			if (c.sources.size() >= 2)
+			// 仮名: 強さ 0.75 以上、または長さ 3 秒以上の笑いは「大笑い」とする（どちらも検出済みの数値だけで決める）
+			const bool big = c.peak >= 0.75 || c.duration_sec >= 3.0;
+			out += big ? " 大笑い " : " 笑い ";
+			out += std::to_string(n);
+			if (c.sources.size() >= 2) {
 				out += "（全員）";
+			} else if (c.sources.size() == 1) {
+				out += "（" + *c.sources.begin() + "）";
+			}
 		}
 		out += "\n";
 		++n;

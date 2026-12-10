@@ -55,7 +55,14 @@ void start_session(bool test)
 	obs_log(LOG_INFO, "記録を開始しました (%s): %s", test ? "テスト" : "配信", stem.c_str());
 }
 
-void stop_session()
+void open_file(const std::string &path)
+{
+	const std::string cmd = "open \"" + path + "\"";
+	if (std::system(cmd.c_str()) != 0)
+		obs_log(LOG_WARNING, "チャプター文を開けませんでした: %s", path.c_str());
+}
+
+void stop_session(bool open_chapters = false)
 {
 	const std::string path = g_session.stop(os_gettime_ns());
 	if (path.empty())
@@ -64,6 +71,8 @@ void stop_session()
 	obs_log(LOG_INFO, "チャプター文を書き出しました: %s（%zu 件）", path.c_str(), n);
 	if (n < 3)
 		obs_log(LOG_WARNING, "チャプターが 3 件未満のため、YouTube ではチャプターとして表示されません");
+	if (open_chapters)
+		open_file(path);
 }
 
 // ---------------- 音声フィルタ ----------------
@@ -201,7 +210,7 @@ void on_frontend_event(obs_frontend_event event, void *)
 	case OBS_FRONTEND_EVENT_STREAMING_STOPPED: {
 		std::lock_guard<std::mutex> lk(g_mode_mtx);
 		if (!g_test_mode)
-			stop_session();
+			stop_session(true); // 配信終了時のみ、書き出したチャプター文を自動で開く
 		break;
 	}
 	case OBS_FRONTEND_EVENT_EXIT: {
