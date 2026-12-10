@@ -1,7 +1,6 @@
 // 笑いイベントの一覧から YouTube のチャプター文を作る（OBS に依存しない純粋なロジック）
 #pragma once
 
-#include <set>
 #include <string>
 #include <vector>
 
@@ -15,7 +14,6 @@ struct LaughEvent {
 
 struct Chapter {
 	double start_sec;
-	std::set<std::string> sources;
 	double peak = 0.0; // まとめた笑いのうち最大の強さ
 };
 

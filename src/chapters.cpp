@@ -13,7 +13,7 @@ std::vector<Chapter> build_chapters(std::vector<LaughEvent> events, double durat
 		  [](const LaughEvent &a, const LaughEvent &b) { return a.onset_sec < b.onset_sec; });
 
 	std::vector<Chapter> chapters;
-	chapters.push_back({0.0, {}}); // 00:00 配信開始
+	chapters.push_back({0.0, 0.0}); // 00:00 配信開始
 
 	for (const auto &ev : events) {
 		const double t = std::floor(ev.onset_sec - rules.lead_sec);
@@ -21,12 +21,11 @@ std::vector<Chapter> build_chapters(std::vector<LaughEvent> events, double durat
 		if (t - last.start_sec < rules.min_length) {
 			// 直前のチャプターと近すぎる → 同じ場面としてまとめる（配信開始チャプターには混ぜない）
 			if (chapters.size() > 1) {
-				last.sources.insert(ev.source);
 				last.peak = std::max(last.peak, ev.peak);
 			}
 			continue;
 		}
-		chapters.push_back({t, {ev.source}, ev.peak});
+		chapters.push_back({t, ev.peak});
 	}
 
 	// 最後のチャプターが動画の終わりまで 10 秒ない場合は落とす
@@ -80,9 +79,6 @@ std::string chapters_to_text(const std::vector<Chapter> &chapters, double durati
 		} else {
 			out += c.peak >= big_th ? " 大笑い " : " 笑い ";
 			out += std::to_string(n);
-			// ソース名は概要欄に出さない（複数のソースが笑ったときだけ「全員」と付ける）
-			if (c.sources.size() >= 2)
-				out += "（全員）";
 		}
 		out += "\n";
 		++n;
