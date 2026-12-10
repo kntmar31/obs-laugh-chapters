@@ -18,6 +18,11 @@
 #include <string>
 #include <vector>
 
+#include <spawn.h>
+#include <sys/wait.h>
+
+extern char **environ;
+
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE(PLUGIN_NAME, "en-US")
 
@@ -57,8 +62,12 @@ void start_session(bool test)
 
 void open_file(const std::string &path)
 {
-	const std::string cmd = "open \"" + path + "\"";
-	if (std::system(cmd.c_str()) != 0)
+	// シェルを通さず /usr/bin/open を直接起動する（パスに特殊文字があっても壊れない）
+	char *const argv[] = {const_cast<char *>("open"), const_cast<char *>(path.c_str()), nullptr};
+	pid_t pid = 0;
+	int status = 0;
+	if (posix_spawn(&pid, "/usr/bin/open", nullptr, nullptr, argv, environ) != 0 ||
+	    waitpid(pid, &status, 0) < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
 		obs_log(LOG_WARNING, "チャプター文を開けませんでした: %s", path.c_str());
 }
 

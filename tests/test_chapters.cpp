@@ -39,6 +39,16 @@ int main()
 	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string(
 		"00:00 配信開始\n01:30 大笑い 1（マイク）\n04:50 大笑い 2（マイク）\n"));
 
+	// まとめた笑いは、長さ・強さの大きいほうを引き継ぐ（片方だけ大きくても「大笑い」）
+	ch = build_chapters({{100.0, "マイク", 1.0, 0.3}, {104.0, "マイク", 3.5, 0.4}}, 1000.0);
+	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string("00:00 配信開始\n01:30 大笑い 1（マイク）\n"));
+	ch = build_chapters({{100.0, "マイク", 1.0, 0.3}, {104.0, "Discord", 1.0, 0.9}}, 1000.0);
+	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string("00:00 配信開始\n01:30 大笑い 1（全員）\n"));
+
+	// ソース名が空なら「（）」を付けない
+	ch = build_chapters({{100.0, "", 1.0, 0.3}}, 1000.0);
+	CHECK_EQ(chapters_to_text(ch, 1000.0), std::string("00:00 配信開始\n01:30 笑い 1\n"));
+
 	// 笑いなし
 	CHECK_EQ(chapters_to_text(build_chapters({}, 50.0), 50.0), std::string("00:00 配信開始\n"));
 

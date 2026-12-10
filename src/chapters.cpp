@@ -66,7 +66,7 @@ std::string chapters_to_text(const std::vector<Chapter> &chapters, double durati
 			out += std::to_string(n);
 			if (c.sources.size() >= 2) {
 				out += "（全員）";
-			} else if (c.sources.size() == 1) {
+			} else if (c.sources.size() == 1 && !c.sources.begin()->empty()) {
 				out += "（" + *c.sources.begin() + "）";
 			}
 		}
